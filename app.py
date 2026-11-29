@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 
 import streamlit as st
@@ -52,7 +53,16 @@ def artifact_signature() -> tuple:
 
 def reset_sample():
     clear_photo(st.session_state)
+    st.session_state.pop("copra_replacement", None)
     st.session_state["copra_busy"] = False
+
+
+def replace_sample(widget_key):
+    replacement = st.session_state.get(widget_key)
+    if replacement is not None:
+        reset_sample()
+        st.session_state["copra_replacement"] = replacement
+        st.session_state["copra_source_widget"] = "Upload"
 
 
 def request_analysis():
@@ -101,6 +111,8 @@ def render_assessment():
             unsafe_allow_html=True,
         )
 
+    # Review occupies the capture area's position once a valid photo is ready.
+    review_slot = st.container()
     capture_column, guidance_column = st.columns([1.7, 1], gap="medium")
     with guidance_column:
         st.markdown(
@@ -135,6 +147,12 @@ def render_assessment():
             st.caption("Allow camera access in your browser, then capture a clear photo of the sample.")
             uploaded = st.camera_input("Capture a copra photo", key=capture_key, disabled=st.session_state["copra_busy"])
 
+        if uploaded is not None:
+            st.session_state.pop("copra_replacement", None)
+        elif source == "Upload":
+            uploaded = st.session_state.get("copra_replacement")
+        else:
+            st.session_state.pop("copra_replacement", None)
         data = uploaded.getvalue() if uploaded is not None else None
         if sync_photo(st.session_state, source, data):
             st.session_state["copra_busy"] = False
@@ -147,27 +165,85 @@ def render_assessment():
                 technical_details(str(exc))
 
     if image is not None:
-        st.divider()
-        with st.container(key="review-workspace"):
-            preview, actions = st.columns([1.4, 1], gap="large")
+        busy = st.session_state["copra_busy"]
+        scores = st.session_state["copra_scores"]
+        error = st.session_state["copra_error"]
+        complete = bool(scores) and not busy and not error
+        with review_slot, st.container(key="review-workspace"):
+            preview, actions = st.columns([1.2, 1] if complete else [1.4, 1], gap="medium")
             with preview:
-                st.subheader("Review your sample")
-                st.image(image, caption="Check the focus, lighting and sample before analyzing.", use_container_width=True)
+                if complete:
+                    preview_buffer = BytesIO()
+                    image.save(preview_buffer, format="PNG")
+                    preview_uri = "data:image/png;base64," + b64encode(preview_buffer.getvalue()).decode("ascii")
+                    st.markdown(
+                        '<section class="assessed-preview"><h3>Assessed sample</h3>'
+                        '<div class="assessed-photo">'
+                        f'<img src="{preview_uri}" alt="Assessed copra sample"></div>'
+                        '<p>The photo used for this visual assessment.</p></section>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.subheader("Review your sample")
+                    st.image(image, caption="Check the focus, lighting and sample before analyzing.",
+                             use_container_width=True)
             with actions:
-                busy = st.session_state["copra_busy"]
-                scores = st.session_state["copra_scores"]
-                error = st.session_state["copra_error"]
-                status = "Analyzing sample" if busy else "Assessment complete" if scores else "Analysis unsuccessful" if error else "Ready to analyze"
-                status_class = " status-error" if error else " status-processing" if busy else ""
-                st.markdown(f'<p class="sample-status{status_class}" role="status">{status}</p>', unsafe_allow_html=True)
-                st.subheader("Assess visual dryness")
-                st.write("Make sure the photo shows one clear sample with even lighting.")
-                st.button(
-                    "Analyzing…" if busy else "Analyze dryness", type="primary", key="analyze",
-                    on_click=request_analysis, disabled=busy, use_container_width=True,
-                )
-                st.button("Clear photo", on_click=reset_sample, disabled=busy, use_container_width=True)
-                st.caption("To replace this sample, choose a different photo above.")
+                if complete:
+                    from html import escape
+
+                    ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
+                    predicted_class, top_score = ordered[0]
+                    category = str(predicted_class).lower().replace("_", " ").replace("-", " ")
+                    descriptions = {
+                        "very dry": "This sample most closely matches the model's very dry visual category.",
+                        "semi dry": "This sample most closely matches the model's semi-dry visual category.",
+                        "wet": "This sample most closely matches the model's wet visual category.",
+                    }
+                    description = descriptions.get(category, "The model selected this visual category for your sample.")
+                    st.markdown(
+                        '<section class="assessment-result" aria-label="Visual assessment result">'
+                        '<p class="result-eyebrow">VISUAL ASSESSMENT</p>'
+                        '<p class="result-complete" role="status">Assessment complete</p>'
+                        f'<h2>{escape(str(predicted_class))}</h2>'
+                        f'<p class="result-description">{escape(description)}</p>'
+                        '<div class="result-score"><span>Model score</span>'
+                        f'<strong>{float(top_score):.1%}</strong></div></section>',
+                        unsafe_allow_html=True,
+                    )
+                    with st.popover("View full details", icon=":material/info:", use_container_width=True):
+                        st.markdown('<h3 class="score-details-title">Score breakdown</h3>'
+                                    '<p class="score-details-intro">How the sample compares across visual categories</p>',
+                                    unsafe_allow_html=True)
+                        for label, score in ordered:
+                            st.progress(float(score), text=f"{label} · {score:.1%}")
+                        st.caption("Visual categories only. Model scores are not measured moisture percentages or calibrated certainty.")
+                    with st.container(key="scan-another-picker"):
+                        replacement_key = f"replacement_{st.session_state['copra_capture_generation']}"
+                        st.file_uploader(
+                            "Scan another sample", type=["jpg", "jpeg", "png", "webp"],
+                            key=replacement_key, label_visibility="collapsed",
+                            on_change=replace_sample, args=(replacement_key,),
+                        )
+                    st.button("Analyze again", key="analyze", on_click=request_analysis, use_container_width=True)
+                else:
+                    status = "Analyzing sample" if busy else "Analysis unsuccessful" if error else "Ready to analyze"
+                    status_class = " status-processing" if busy else " status-error" if error else ""
+                    st.markdown(f'<p class="sample-status{status_class}" role="status">{status}</p>', unsafe_allow_html=True)
+                    st.subheader("Try another assessment" if error else "Assess visual dryness")
+                    if error:
+                        st.error(error["message"])
+                        technical_details(error["details"], error["kind"] == "missing_model")
+                    else:
+                        st.write("Make sure the photo shows one clear sample with even lighting.")
+                    st.button(
+                        "Analyzing…" if busy else "Try again" if error else "Analyze dryness",
+                        type="primary", key="analyze", on_click=request_analysis,
+                        disabled=busy, use_container_width=True,
+                    )
+                    st.button("Choose another sample" if error else "Clear photo",
+                              on_click=reset_sample, disabled=busy, use_container_width=True)
+                    if not error:
+                        st.caption("Clear this photo to upload or capture a different sample.")
 
                 if busy:
                     with st.spinner("Analyzing your sample. This may take a moment…"):
@@ -207,19 +283,6 @@ def render_assessment():
                                 st.session_state["history_save_error"] = "The last assessment could not be saved to disk. Its result is available in this session only."
                             st.session_state["copra_busy"] = False
                     st.rerun()
-
-                if error:
-                    st.error(error["message"])
-                    technical_details(error["details"], error["kind"] == "missing_model")
-                if scores:
-                    st.divider()
-                    st.subheader("Assessment result")
-                    ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
-                    st.metric("Predicted visual class", ordered[0][0])
-                    st.caption("Model scores")
-                    for label, score in ordered:
-                        st.progress(float(score), text=f"{label} · {score:.1%}")
-                    st.caption("Model scores are not calibrated certainty or measured moisture percentages.")
 
     with st.container(key="assessment-help"):
         with st.expander("How to interpret an assessment"):
