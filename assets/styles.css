@@ -373,7 +373,19 @@ a,
 .st-key-page-intro [data-testid="stPopover"] button:hover {
     color: var(--accent);
     background: var(--accent-soft);
-    border-color: var(--line);
+    border-color: var(--accent);
+}
+
+.st-key-page-intro [data-testid="stPopover"] button:active {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+[data-testid="stPopover"] button:disabled {
+    color: var(--muted) !important;
+    background: var(--surface-hover) !important;
+    border-color: var(--line) !important;
 }
 
 .st-key-page-intro [data-testid="stPopover"] button [data-testid="stMarkdownContainer"] {
@@ -706,6 +718,13 @@ a,
 [data-testid="stFileUploaderDropzone"] button:hover:not(:disabled) {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
+    color: var(--on-accent);
+}
+
+[data-testid="stFileUploaderDropzone"] button:hover:not(:disabled) p,
+[data-testid="stFileUploaderDropzone"] button:active:not(:disabled),
+[data-testid="stFileUploaderDropzone"] button:active:not(:disabled) p {
+    color: var(--on-accent);
 }
 
 [data-testid="stFileUploaderFile"] {
@@ -771,7 +790,36 @@ button {
 
 .stButton>button[kind="primary"]:hover:not(:disabled) {
     background: var(--accent-hover);
+    color: var(--on-accent);
     border-color: var(--accent-hover);
+}
+
+.stButton>button[kind="primary"]:hover:not(:disabled) p,
+.stButton>button[kind="primary"]:active:not(:disabled),
+.stButton>button[kind="primary"]:active:not(:disabled) p {
+    color: var(--on-accent);
+}
+
+[data-testid="stBaseButton-primary"] {
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
+    border: 1px solid var(--accent) !important;
+}
+
+[data-testid="stBaseButton-primary"] p {
+    color: var(--on-accent) !important;
+}
+
+[data-testid="stBaseButton-primary"]:hover:not(:disabled),
+[data-testid="stBaseButton-primary"]:active:not(:disabled) {
+    background: var(--accent-hover) !important;
+    color: var(--on-accent) !important;
+    border-color: var(--accent-hover) !important;
+}
+
+[data-testid="stBaseButton-primary"]:hover:not(:disabled) p,
+[data-testid="stBaseButton-primary"]:active:not(:disabled) p {
+    color: var(--on-accent) !important;
 }
 
 button:disabled {
@@ -930,12 +978,82 @@ summary:focus-visible,
     margin-bottom: 6px;
 }
 
+.st-key-review-workspace [data-testid="stPopover"] button {
+    color: var(--ink) !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button :is(
+    [data-testid="stMarkdownContainer"],
+    [data-testid="stIconMaterial"],
+    p,
+    span
+) {
+    color: inherit !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button svg {
+    fill: currentColor;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:hover:not(:disabled) {
+    color: var(--accent) !important;
+    background: var(--surface-hover) !important;
+    border-color: var(--accent) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:hover:not(:disabled) :is(
+    [data-testid="stMarkdownContainer"],
+    [data-testid="stIconMaterial"],
+    p,
+    span
+) {
+    color: var(--accent) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:active:not(:disabled) {
+    color: var(--on-accent) !important;
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:active:not(:disabled) :is(
+    [data-testid="stMarkdownContainer"],
+    [data-testid="stIconMaterial"],
+    p,
+    span
+) {
+    color: var(--on-accent) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:focus-visible {
+    outline: 2px solid var(--focus) !important;
+    outline-offset: 3px;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:disabled {
+    color: var(--muted) !important;
+    background: var(--surface-hover) !important;
+    border-color: var(--line) !important;
+}
+
+.st-key-review-workspace [data-testid="stPopover"] button:disabled :is(
+    [data-testid="stMarkdownContainer"],
+    [data-testid="stIconMaterial"],
+    p,
+    span
+) {
+    color: var(--muted) !important;
+}
+
 [data-testid="stPopoverBody"] {
     background: var(--surface) !important;
     color: var(--ink) !important;
     border: 1px solid var(--line);
     border-radius: 14px;
     padding: 20px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .18);
 }
 
 [data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"] p {
@@ -1007,8 +1125,14 @@ summary:focus-visible,
 
 .st-key-scan-another-picker [data-testid="stFileUploaderDropzone"] button::after {
     content: 'Scan another sample';
+    color: var(--on-accent);
     font-size: .95rem;
     font-weight: 600;
+}
+
+.st-key-scan-another-picker [data-testid="stFileUploaderDropzone"] button:hover::after,
+.st-key-scan-another-picker [data-testid="stFileUploaderDropzone"] button:active::after {
+    color: var(--on-accent);
 }
 
 [data-testid="stImageCaption"] {
@@ -1630,6 +1754,77 @@ hr {
     min-width: 0;
 }
 
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"] {
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 8px;
+}
+
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"] > div {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"] div[value],
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"] svg {
+    color: var(--ink);
+    fill: var(--ink);
+}
+
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"]:hover > div {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+}
+
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"]:focus-within > div {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 2px var(--focus);
+}
+
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"][aria-disabled="true"] > div,
+.st-key-logs-page .st-key-history-pagination-meta [data-baseweb="select"]:has([aria-disabled="true"]) > div {
+    background: var(--surface-hover);
+    color: var(--muted);
+    border-color: var(--line);
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"],
+ul[data-testid="stSelectboxVirtualDropdown"] [role="listbox"] {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+    border: 1px solid var(--line) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"] {
+    background: var(--surface) !important;
+    color: var(--ink) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"] * {
+    color: var(--ink) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"][aria-selected="true"] {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"][aria-selected="true"] * {
+    color: var(--accent) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"]:hover,
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"][aria-selected="true"]:hover {
+    background: var(--surface-hover) !important;
+    color: var(--ink) !important;
+}
+
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"]:hover *,
+ul[data-testid="stSelectboxVirtualDropdown"] li[role="option"][aria-selected="true"]:hover * {
+    color: var(--ink) !important;
+}
+
 .st-key-logs-page .st-key-history-page-controls [data-testid="stHorizontalBlock"] {
     justify-content: flex-end;
     align-items: center;
@@ -1746,6 +1941,34 @@ hr {
 .st-key-logs-page .st-key-history-page-controls button:not(:disabled):hover {
     background: var(--accent-soft) !important;
     border-color: var(--accent) !important;
+}
+
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"],
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"] {
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
+    border-color: var(--accent) !important;
+}
+
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"] p,
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"] p {
+    color: var(--on-accent) !important;
+}
+
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"]:hover:not(:disabled),
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"]:active:not(:disabled),
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"]:hover:not(:disabled),
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"]:active:not(:disabled) {
+    background: var(--accent-hover) !important;
+    color: var(--on-accent) !important;
+    border-color: var(--accent-hover) !important;
+}
+
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"]:hover:not(:disabled) p,
+.st-key-logs-page .st-key-history-page-controls button[kind="primary"]:active:not(:disabled) p,
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"]:hover:not(:disabled) p,
+.st-key-logs-page .st-key-history-page-controls button[data-testid="stBaseButton-primary"]:active:not(:disabled) p {
+    color: var(--on-accent) !important;
 }
 
 .st-key-logs-page [data-testid="stExpander"] details {

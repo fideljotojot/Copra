@@ -624,7 +624,7 @@ analytics_page = st.Page(render_analytics, title="Analytics", icon=":material/an
 navigation = st.navigation([assessment_page, logs_page, analytics_page], position="hidden")
 
 with st.container(key="brand-header"):
-    brand, appearance, scan, logs, analytics = st.columns([4, 0.2, 0.6, 0.6, 0.8], gap="small")
+    brand, appearance, scan, analytics, logs = st.columns([4, 0.2, 0.6, 0.8, 0.6], gap="small")
     with brand:
         st.markdown(
             '<div class="wordmark">'
@@ -651,17 +651,6 @@ with st.container(key="brand-header"):
                 assessment_page, label="Scan", icon=":material/add_a_photo:",
                 disabled=st.session_state["copra_busy"],
             )
-    with logs:
-        logs_nav_key = (
-            "nav-logs-current"
-            if navigation.url_path == logs_page.url_path
-            else "nav-logs-link"
-        )
-        with st.container(key=logs_nav_key):
-            st.page_link(
-                logs_page, label="Logs", icon=":material/history:",
-                disabled=st.session_state["copra_busy"],
-            )
     with analytics:
         analytics_nav_key = (
             "nav-analytics-current"
@@ -671,6 +660,17 @@ with st.container(key="brand-header"):
         with st.container(key=analytics_nav_key):
             st.page_link(
                 analytics_page, label="Analytics", icon=":material/analytics:",
+                disabled=st.session_state["copra_busy"],
+            )
+    with logs:
+        logs_nav_key = (
+            "nav-logs-current"
+            if navigation.url_path == logs_page.url_path
+            else "nav-logs-link"
+        )
+        with st.container(key=logs_nav_key):
+            st.page_link(
+                logs_page, label="Logs", icon=":material/history:",
                 disabled=st.session_state["copra_busy"],
             )
 
