@@ -16,6 +16,8 @@ from copra.ui_state import change_source, clear_photo, initialize_state, sync_ph
 ROOT = Path(__file__).resolve().parent
 ARTIFACTS = ROOT / "artifacts"
 HISTORY_DB = ROOT / "data" / "assessment_history.sqlite3"
+HISTORY_PAGE_SIZE_OPTIONS = (10, 20, 50)
+DEFAULT_HISTORY_PAGE_SIZE = 10
 BRAND_ICON = ROOT / "assets" / "favicon.png"
 BRAND_ICON_URI = "data:image/png;base64," + b64encode(BRAND_ICON.read_bytes()).decode("ascii")
 st.set_page_config(page_title="Copra Lens", page_icon=str(BRAND_ICON), layout="wide")
@@ -23,6 +25,7 @@ initialize_state(st.session_state)
 st.session_state.setdefault("dark_mode", True)
 st.session_state.setdefault("copra_busy", False)
 st.session_state.setdefault("copra_history", [])
+st.session_state.setdefault("history_page_size", DEFAULT_HISTORY_PAGE_SIZE)
 try:
     st.session_state["copra_history"] = load_history(HISTORY_DB)
     st.session_state["history_storage_error"] = None
@@ -83,8 +86,17 @@ def clear_history():
         st.session_state["history_clear_error"] = "History could not be cleared from disk. Please try again."
     else:
         st.session_state["copra_history"] = []
+        st.session_state["assessment_history_page"] = 0
         st.session_state["history_clear_error"] = None
         st.session_state["history_save_error"] = None
+
+
+def set_history_page(page: int):
+    st.session_state["assessment_history_page"] = page
+
+
+def reset_history_page():
+    st.session_state["assessment_history_page"] = 0
 
 
 def technical_details(details: str, missing_model: bool = False):
@@ -320,6 +332,7 @@ def render_assessment():
                             }
                             st.session_state["copra_history"].insert(0, history_entry)
                             del st.session_state["copra_history"][50:]
+                            st.session_state["assessment_history_page"] = 0
                             try:
                                 append_history(HISTORY_DB, history_entry)
                                 st.session_state["history_save_error"] = None
@@ -336,6 +349,15 @@ def render_logs():
 
     history = st.session_state["copra_history"]
     successful = sum(bool(entry["scores"]) for entry in history)
+    page_size = st.session_state["history_page_size"]
+    page_count = (len(history) + page_size - 1) // page_size
+    current_page = min(
+        st.session_state.get("assessment_history_page", 0),
+        max(page_count - 1, 0),
+    )
+    st.session_state["assessment_history_page"] = current_page
+    page_start = current_page * page_size
+    page_entries = history[page_start:page_start + page_size]
     with st.container(key="logs-page"):
         with st.container(key="logs-intro"):
             st.markdown('<p class="page-eyebrow">SESSION ACTIVITY</p>', unsafe_allow_html=True)
@@ -359,7 +381,7 @@ def render_logs():
                     st.button("Clear history", icon=":material/delete_history:", on_click=clear_history,
                               disabled=st.session_state["copra_busy"] or not history, use_container_width=True)
             if history:
-                for entry in history:
+                for entry in page_entries:
                     result = display_category(max(entry["scores"], key=entry["scores"].get)) if entry["scores"] else "Unsuccessful"
                     sample = str(entry["sample"])
                     short_sample = sample if len(sample) <= 55 else sample[:52] + "…"
@@ -373,6 +395,61 @@ def render_logs():
                             st.caption("Model scores are not measured moisture percentages or calibrated certainty.")
                         elif entry["error"]:
                             st.write(entry["error"])
+                with st.container(key="history-pagination"):
+                    with st.container(key="history-pagination-meta"):
+                        page_size_control, indicator, page_controls_column = st.columns([2, 3, 2], gap="small")
+                        with page_size_control:
+                            st.selectbox(
+                                "Items per page",
+                                options=HISTORY_PAGE_SIZE_OPTIONS,
+                                format_func=lambda size: f"{size} items",
+                                key="history_page_size",
+                                on_change=reset_history_page,
+                            )
+                        with indicator:
+                            first_item = page_start + 1
+                            last_item = page_start + len(page_entries)
+                            st.markdown(
+                                f'<p class="history-page-indicator"><span>Showing {first_item}-{last_item} '
+                                f'of {len(history)}</span><span class="history-page-divider" aria-hidden="true">·</span>'
+                                f'<span>Page {current_page + 1} of {page_count}</span></p>',
+                                unsafe_allow_html=True,
+                            )
+                        if page_count > 1:
+                            with page_controls_column:
+                                with st.container(key="history-page-controls"):
+                                    page_controls = st.columns([1] + [0.4] * page_count + [1], gap="small")
+                                    with page_controls[0]:
+                                        st.button(
+                                            "Previous",
+                                            key="history-previous",
+                                            icon=":material/chevron_left:",
+                                            disabled=current_page == 0,
+                                            on_click=set_history_page,
+                                            args=(current_page - 1,),
+                                            use_container_width=False,
+                                        )
+                                    for page_index in range(page_count):
+                                        with page_controls[page_index + 1]:
+                                            st.button(
+                                                str(page_index + 1),
+                                                key=f"history-page-{page_index + 1}",
+                                                type="primary" if page_index == current_page else "secondary",
+                                                help=f"Go to page {page_index + 1}",
+                                                on_click=set_history_page,
+                                                args=(page_index,),
+                                                use_container_width=False,
+                                            )
+                                    with page_controls[-1]:
+                                        st.button(
+                                            "Next",
+                                            key="history-next",
+                                            icon=":material/chevron_right:",
+                                            disabled=current_page == page_count - 1,
+                                            on_click=set_history_page,
+                                            args=(current_page + 1,),
+                                            use_container_width=False,
+                                        )
             else:
                 st.markdown(
                     '<div class="logs-empty"><span class="empty-count" aria-hidden="true">00</span>'
