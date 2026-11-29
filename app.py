@@ -459,12 +459,172 @@ def render_logs():
                 )
 
 
+def render_analytics():
+    history = st.session_state["copra_history"]
+    successful_entries = [entry for entry in history if entry.get("scores")]
+    unsuccessful_count = len(history) - len(successful_entries)
+    success_rate = len(successful_entries) / len(history) if history else 0
+
+    category_counts = {}
+    for entry in successful_entries:
+        category = display_category(max(entry["scores"], key=entry["scores"].get))
+        category_counts[category] = category_counts.get(category, 0) + 1
+
+    source_counts = {}
+    for entry in history:
+        source = str(entry.get("source") or "Unknown")
+        source_counts[source] = source_counts.get(source, 0) + 1
+
+    today = datetime.now(timezone(timedelta(hours=8))).date()
+    activity_days = [today - timedelta(days=offset) for offset in range(13, -1, -1)]
+    activity_counts = {day: 0 for day in activity_days}
+    unrecognized_timestamps = 0
+    for entry in history:
+        try:
+            assessment_day = datetime.strptime(
+                entry["time"], "%b %d, %Y · %I:%M:%S %p"
+            ).date()
+        except (KeyError, TypeError, ValueError):
+            unrecognized_timestamps += 1
+            continue
+        if assessment_day in activity_counts:
+            activity_counts[assessment_day] += 1
+
+    def horizontal_bar_rows(items):
+        scale = max((count for _, count in items), default=1)
+        return "".join(
+            '<div class="analytics-bar-row" role="listitem">'
+            f'<span class="analytics-bar-label">{escape(label)}</span>'
+            f'<span class="analytics-bar-track" aria-hidden="true">'
+            f'<span style="width:{count / scale * 100:.1f}%"></span></span>'
+            f'<strong class="analytics-bar-count">{count}</strong></div>'
+            for label, count in items
+        )
+
+    max_daily_activity = max(activity_counts.values(), default=0)
+    if max_daily_activity <= 5:
+        chart_max = max(1, max_daily_activity)
+    else:
+        chart_max = ((max_daily_activity + 4) // 5) * 5
+
+    chart_points = []
+    point_marks = []
+    date_labels = []
+    activity_values = []
+    for index, day in enumerate(activity_days):
+        count = activity_counts[day]
+        x = index / 13 * 100
+        y = 100 - count / chart_max * 100
+        chart_points.append(f"{x:.3f},{y:.3f}")
+        point_class = "analytics-activity-point is-zero" if count == 0 else "analytics-activity-point"
+        point_marks.append(
+            f'<span class="{point_class}" style="left:{x:.3f}%;top:{y:.3f}%">'
+            f'<span class="analytics-activity-count" aria-hidden="true">'
+            f'{count if count else ""}</span></span>'
+        )
+        date_class = (
+            "is-first" if index == 0
+            else "is-middle" if index == 6
+            else "is-last" if index == 13
+            else ""
+        )
+        date_labels.append(
+            f'<span class="{date_class}" style="left:{x:.3f}%">{day.strftime("%b %d")}</span>'
+        )
+        activity_values.append(f'{day.strftime("%b %d")}: {count}')
+
+    with st.container(key="analytics-page"):
+        with st.container(key="analytics-intro"):
+            st.markdown('<p class="page-eyebrow">INSIGHTS</p>', unsafe_allow_html=True)
+            st.title("Assessment analytics")
+            st.markdown(
+                '<p class="intro">Explore patterns across your latest saved assessments.</p>',
+                unsafe_allow_html=True,
+            )
+        st.markdown(
+            '<div class="analytics-summary" aria-label="Assessment overview">'
+            f'<div><span>Attempts tracked</span><strong>{len(history)}</strong><small>Latest 50 saved</small></div>'
+            f'<div><span>Successful</span><strong>{len(successful_entries)}</strong><small>Classified samples</small></div>'
+            f'<div><span>Unsuccessful</span><strong>{unsuccessful_count}</strong><small>Could not be classified</small></div>'
+            f'<div><span>Success rate</span><strong>{success_rate:.0%}</strong><small>Of tracked attempts</small></div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        with st.container(key="analytics-distributions"):
+            category_column, source_column = st.columns([1.2, 1], gap="medium")
+            with category_column:
+                with st.container(key="analytics-category-card"):
+                    st.markdown(
+                        '<h2 class="analytics-card-title">Category distribution</h2>'
+                        '<p class="analytics-card-note">Highest-scoring class for successful assessments.</p>',
+                        unsafe_allow_html=True,
+                    )
+                    if category_counts:
+                        categories = sorted(category_counts.items(), key=lambda item: item[1], reverse=True)
+                        st.markdown(
+                            '<div class="analytics-horizontal-bars" role="list" aria-label="Category counts">'
+                            f'{horizontal_bar_rows(categories)}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.caption("Completed assessments will appear here.")
+
+            with source_column:
+                with st.container(key="analytics-source-card"):
+                    st.markdown(
+                        '<h2 class="analytics-card-title">Assessment source</h2>'
+                        '<p class="analytics-card-note">How samples were added.</p>',
+                        unsafe_allow_html=True,
+                    )
+                    if source_counts:
+                        sources = sorted(source_counts.items(), key=lambda item: item[1], reverse=True)
+                        st.markdown(
+                            '<div class="analytics-horizontal-bars" role="list" aria-label="Assessment source counts">'
+                            f'{horizontal_bar_rows(sources)}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.caption("Assessment sources will appear here.")
+
+        with st.container(key="analytics-activity-card"):
+            st.markdown(
+                '<h2 class="analytics-card-title">Daily activity</h2>'
+                f'<p class="analytics-card-note">Assessments per day · '
+                f'{activity_days[0].strftime("%b %d")}–{activity_days[-1].strftime("%b %d")} · Manila time.</p>',
+                unsafe_allow_html=True,
+            )
+            if history:
+                st.markdown(
+                    '<div class="analytics-activity-chart" role="img" '
+                    f'aria-label="{escape(", ".join(activity_values))}">'
+                    '<div class="analytics-activity-y-axis" aria-hidden="true">'
+                    f'<span>{chart_max}</span><span>{chart_max / 2:g}</span><span>0</span></div>'
+                    '<div class="analytics-activity-body">'
+                    '<div class="analytics-activity-plot" aria-hidden="true">'
+                    '<div class="analytics-activity-grid"></div>'
+                    '<svg class="analytics-activity-line" viewBox="0 0 100 100" preserveAspectRatio="none">'
+                    f'<polyline points="{ " ".join(chart_points) }"></polyline></svg>'
+                    f'{"".join(point_marks)}</div>'
+                    f'<div class="analytics-activity-dates" aria-hidden="true">{"".join(date_labels)}</div>'
+                    '</div></div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.caption("Assessments will appear here once they are saved.")
+            if unrecognized_timestamps:
+                st.caption(
+                    f"{unrecognized_timestamps} record(s) with unrecognized timestamps are excluded from this chart."
+                )
+
+
 assessment_page = st.Page(render_assessment, title="Assessment", icon=":material/add_a_photo:", default=True)
 logs_page = st.Page(render_logs, title="Logs", icon=":material/history:", url_path="logs")
-navigation = st.navigation([assessment_page, logs_page], position="hidden")
+analytics_page = st.Page(render_analytics, title="Analytics", icon=":material/analytics:", url_path="analytics")
+navigation = st.navigation([assessment_page, logs_page, analytics_page], position="hidden")
 
 with st.container(key="brand-header"):
-    brand, appearance, scan, logs = st.columns([4, 0.2, 0.6, 0.6], gap="small")
+    brand, appearance, scan, logs, analytics = st.columns([4, 0.2, 0.6, 0.6, 0.8], gap="small")
     with brand:
         st.markdown(
             '<div class="wordmark">'
@@ -500,6 +660,17 @@ with st.container(key="brand-header"):
         with st.container(key=logs_nav_key):
             st.page_link(
                 logs_page, label="Logs", icon=":material/history:",
+                disabled=st.session_state["copra_busy"],
+            )
+    with analytics:
+        analytics_nav_key = (
+            "nav-analytics-current"
+            if navigation.url_path == analytics_page.url_path
+            else "nav-analytics-link"
+        )
+        with st.container(key=analytics_nav_key):
+            st.page_link(
+                analytics_page, label="Analytics", icon=":material/analytics:",
                 disabled=st.session_state["copra_busy"],
             )
 
