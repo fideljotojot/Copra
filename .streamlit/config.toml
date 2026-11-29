@@ -1,9 +1,10 @@
 [theme]
-base = "light"
-primaryColor = "#204c36"
-backgroundColor = "#f8f5ed"
-secondaryBackgroundColor = "#eeeade"
-textColor = "#233c31"
+base = "dark"
+primaryColor = "#80d7b3"
+backgroundColor = "#121719"
+secondaryBackgroundColor = "#1b2326"
+textColor = "#edf2ef"
+font = "sans serif"
 
 [server]
 address = "localhost"
