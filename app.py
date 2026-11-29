@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
+from html import escape
 from io import BytesIO
 from pathlib import Path
 
@@ -95,24 +96,41 @@ def technical_details(details: str, missing_model: bool = False):
         st.code(details, language="text")
 
 
+def display_category(label: str) -> str:
+    return str(label).replace("_", " ").title()
+
+
 def render_assessment():
     with st.container(key="page-intro"):
-        st.markdown('<p class="page-eyebrow">FROM PHOTO TO INSIGHT</p>', unsafe_allow_html=True)
+        eyebrow_column, guide_column = st.columns([12, 1], gap="small")
+        with eyebrow_column:
+            st.markdown('<p class="page-eyebrow">FROM PHOTO TO INSIGHT</p>', unsafe_allow_html=True)
+        with guide_column:
+            with st.popover(
+                "Assessment guide",
+                icon=":material/info:",
+            ):
+                st.markdown(
+                    '<section class="assessment-guide-card">'
+                    '<p class="assessment-guide-eyebrow">RESULT GUIDE</p>'
+                    '<h3 class="assessment-guide-title">About this assessment</h3>'
+                    '<p class="assessment-guide-copy">Results show visual categories, not measured moisture.</p>'
+                    '<div class="assessment-guide-categories" aria-label="Visual categories">'
+                    '<span>Very Dry</span><span>Semi-Dry</span><span>Wet</span></div>'
+                    '<div class="assessment-guide-tip"><strong>For a clearer result</strong>'
+                    '<p>Photograph one category in lighting similar to the training images. Mixed samples may be less reliable.</p>'
+                    '</div></section>',
+                    unsafe_allow_html=True,
+                )
         st.title("A closer look at your copra.")
         st.markdown(
             '<p class="intro">Assess visual dryness with a single photo. A little clarity goes a long way.</p>',
             unsafe_allow_html=True,
         )
-        st.markdown(
-            '<ol class="workflow" aria-label="Assessment workflow">'
-            '<li><span>01</span><strong>Add a photo</strong></li>'
-            '<li><span>02</span><strong>Review your sample</strong></li>'
-            '<li><span>03</span><strong>Assess dryness</strong></li></ol>',
-            unsafe_allow_html=True,
-        )
+        workflow_slot = st.empty()
 
     # Review occupies the capture area's position once a valid photo is ready.
-    review_slot = st.container()
+    review_slot = st.empty()
     capture_column, guidance_column = st.columns([1.7, 1], gap="medium")
     with guidance_column:
         st.markdown(
@@ -128,7 +146,7 @@ def render_assessment():
         )
 
     with capture_column, st.container(key="capture-area"):
-        st.markdown('<p class="section-eyebrow">YOUR SAMPLE</p>', unsafe_allow_html=True)
+        st.markdown('<p class="section-eyebrow">YOUR PHOTO</p>', unsafe_allow_html=True)
         st.subheader("Add a sample photo")
         source = st.radio(
             "Photo source", ["Upload", "Camera"], horizontal=True, key="copra_source_widget",
@@ -164,12 +182,34 @@ def render_assessment():
                 st.error("We couldn't read this photo. Try another JPG, PNG or WEBP image under 20 MB.")
                 technical_details(str(exc))
 
+    active_step = 1 if image is None else 3 if (
+        st.session_state["copra_busy"] or st.session_state["copra_scores"] or st.session_state["copra_error"]
+    ) else 2
+    finished = bool(st.session_state["copra_scores"])
+    workflow_items = []
+    for number, label in enumerate(("Add a photo", "Review your photo", "Assess dryness"), start=1):
+        done = number < active_step or (number == 3 and finished)
+        state_class = "step-done" if done else "step-active" if number == active_step else "step-pending"
+        current = ' aria-current="step"' if number == active_step else ""
+        marker = "✓" if done else f"{number:02d}"
+        workflow_items.append(f'<li class="{state_class}"{current}><span>{marker}</span><strong>{label}</strong></li>')
+    workflow_slot.markdown('<ol class="workflow" aria-label="Assessment workflow">'
+                           + "".join(workflow_items) + '</ol>', unsafe_allow_html=True)
+
     if image is not None:
         busy = st.session_state["copra_busy"]
         scores = st.session_state["copra_scores"]
         error = st.session_state["copra_error"]
         complete = bool(scores) and not busy and not error
-        with review_slot, st.container(key="review-workspace"):
+        # Replace the previous panel before blocking on model inference.
+        review_slot.empty()
+        with review_slot.container(), st.container(key="review-workspace"):
+            sample_heading = "Dryness result" if complete else "Review your photo"
+            sample_eyebrow = "ASSESSMENT" if complete else "YOUR PHOTO"
+            st.markdown(
+                f'<div class="sample-heading"><p class="section-eyebrow">{sample_eyebrow}</p>'
+                f'<h2>{sample_heading}</h2></div>', unsafe_allow_html=True,
+            )
             preview, actions = st.columns([1.2, 1] if complete else [1.4, 1], gap="medium")
             with preview:
                 if complete:
@@ -177,34 +217,31 @@ def render_assessment():
                     image.save(preview_buffer, format="PNG")
                     preview_uri = "data:image/png;base64," + b64encode(preview_buffer.getvalue()).decode("ascii")
                     st.markdown(
-                        '<section class="assessed-preview"><h3>Assessed sample</h3>'
+                        '<section class="assessed-preview">'
                         '<div class="assessed-photo">'
                         f'<img src="{preview_uri}" alt="Assessed copra sample"></div>'
                         '<p>The photo used for this visual assessment.</p></section>',
                         unsafe_allow_html=True,
                     )
                 else:
-                    st.subheader("Review your sample")
                     st.image(image, caption="Check the focus, lighting and sample before analyzing.",
                              use_container_width=True)
             with actions:
                 if complete:
-                    from html import escape
-
                     ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
                     predicted_class, top_score = ordered[0]
                     category = str(predicted_class).lower().replace("_", " ").replace("-", " ")
                     descriptions = {
-                        "very dry": "This sample most closely matches the model's very dry visual category.",
-                        "semi dry": "This sample most closely matches the model's semi-dry visual category.",
-                        "wet": "This sample most closely matches the model's wet visual category.",
+                        "very dry": "This sample most closely matches the model's Very Dry visual category.",
+                        "semi dry": "This sample most closely matches the model's Semi-Dry visual category.",
+                        "wet": "This sample most closely matches the model's Wet visual category.",
                     }
                     description = descriptions.get(category, "The model selected this visual category for your sample.")
                     st.markdown(
                         '<section class="assessment-result" aria-label="Visual assessment result">'
                         '<p class="result-eyebrow">VISUAL ASSESSMENT</p>'
                         '<p class="result-complete" role="status">Assessment complete</p>'
-                        f'<h2>{escape(str(predicted_class))}</h2>'
+                        f'<h2>{escape(display_category(predicted_class))}</h2>'
                         f'<p class="result-description">{escape(description)}</p>'
                         '<div class="result-score"><span>Model score</span>'
                         f'<strong>{float(top_score):.1%}</strong></div></section>',
@@ -215,7 +252,7 @@ def render_assessment():
                                     '<p class="score-details-intro">How the sample compares across visual categories</p>',
                                     unsafe_allow_html=True)
                         for label, score in ordered:
-                            st.progress(float(score), text=f"{label} · {score:.1%}")
+                            st.progress(float(score), text=f"{display_category(label)} · {score:.1%}")
                         st.caption("Visual categories only. Model scores are not measured moisture percentages or calibrated certainty.")
                     with st.container(key="scan-another-picker"):
                         replacement_key = f"replacement_{st.session_state['copra_capture_generation']}"
@@ -228,13 +265,20 @@ def render_assessment():
                 else:
                     status = "Analyzing sample" if busy else "Analysis unsuccessful" if error else "Ready to analyze"
                     status_class = " status-processing" if busy else " status-error" if error else ""
-                    st.markdown(f'<p class="sample-status{status_class}" role="status">{status}</p>', unsafe_allow_html=True)
-                    st.subheader("Try another assessment" if error else "Assess visual dryness")
+                    review_title = "Try another assessment" if error else "Assess visual dryness"
                     if error:
-                        st.error(error["message"])
+                        review_description = error["message"]
                         technical_details(error["details"], error["kind"] == "missing_model")
                     else:
-                        st.write("Make sure the photo shows one clear sample with even lighting.")
+                        review_description = "Make sure the photo shows one clear sample with even lighting."
+                    st.markdown(
+                        '<section class="review-action-card">'
+                        f'<p class="review-status{status_class}" role="status">{status}</p>'
+                        f'<h2>{review_title}</h2>'
+                        f'<p class="review-description">{escape(review_description)}</p>'
+                        '</section>',
+                        unsafe_allow_html=True,
+                    )
                     st.button(
                         "Analyzing…" if busy else "Try again" if error else "Analyze dryness",
                         type="primary", key="analyze", on_click=request_analysis,
@@ -284,13 +328,6 @@ def render_assessment():
                             st.session_state["copra_busy"] = False
                     st.rerun()
 
-    with st.container(key="assessment-help"):
-        with st.expander("How to interpret an assessment"):
-            st.write("The model assigns a visual class: very dry, semi-dry or wet. These are visually labeled categories, not moisture measurements.")
-            st.write("Use photos similar to the training dataset. Unfamiliar lighting, unrelated objects and mixed samples may give unreliable results.")
-
-
-
 def render_logs():
     def label_text(value):
         """Keep filenames as plain text in Streamlit's Markdown expander labels."""
@@ -323,7 +360,7 @@ def render_logs():
                               disabled=st.session_state["copra_busy"] or not history, use_container_width=True)
             if history:
                 for entry in history:
-                    result = max(entry["scores"], key=entry["scores"].get) if entry["scores"] else "Unsuccessful"
+                    result = display_category(max(entry["scores"], key=entry["scores"].get)) if entry["scores"] else "Unsuccessful"
                     sample = str(entry["sample"])
                     short_sample = sample if len(sample) <= 55 else sample[:52] + "…"
                     title = f'{label_text(result)} · {label_text(short_sample)} · {label_text(entry["time"])}'
@@ -332,7 +369,7 @@ def render_logs():
                         st.caption(f'Source: {entry["source"]}')
                         if entry["scores"]:
                             for label, score in sorted(entry["scores"].items(), key=lambda item: item[1], reverse=True):
-                                st.progress(float(score), text=f"{label} · {score:.1%}")
+                                st.progress(float(score), text=f"{display_category(label)} · {score:.1%}")
                             st.caption("Model scores are not measured moisture percentages or calibrated certainty.")
                         elif entry["error"]:
                             st.write(entry["error"])
@@ -367,9 +404,27 @@ with st.container(key="brand-header"):
         )
 
     with scan:
-        st.page_link(assessment_page, label="Scan", icon=":material/add_a_photo:", disabled=st.session_state["copra_busy"])
+        scan_nav_key = (
+            "nav-scan-current"
+            if navigation.url_path == assessment_page.url_path
+            else "nav-scan-link"
+        )
+        with st.container(key=scan_nav_key):
+            st.page_link(
+                assessment_page, label="Scan", icon=":material/add_a_photo:",
+                disabled=st.session_state["copra_busy"],
+            )
     with logs:
-        st.page_link(logs_page, label="Logs", icon=":material/history:", disabled=st.session_state["copra_busy"])
+        logs_nav_key = (
+            "nav-logs-current"
+            if navigation.url_path == logs_page.url_path
+            else "nav-logs-link"
+        )
+        with st.container(key=logs_nav_key):
+            st.page_link(
+                logs_page, label="Logs", icon=":material/history:",
+                disabled=st.session_state["copra_busy"],
+            )
 
 st.markdown(
     '<span class="copra-theme-dark" hidden></span>' if st.session_state["dark_mode"]
@@ -385,8 +440,12 @@ if st.session_state.get("history_save_error"):
     st.warning(st.session_state["history_save_error"])
 
 st.markdown(
-    '<footer class="footer"><p><strong>Research use</strong> · Visual categories do not replace moisture measurements.</p>'
-    '<p>Assessment logs are saved on this computer and shared across its app sessions. '
-    'Photos are not saved. Clear history removes the saved logs.</p></footer>',
+    '<footer class="footer" aria-label="Assessment and data information">'
+    '<div class="footer-item"><span class="footer-label">RESEARCH USE</span>'
+    '<p>Visual categories support review; they are not moisture measurements.</p></div>'
+    '<div class="footer-item"><span class="footer-label">LOCAL DATA</span>'
+    '<p>Assessment history stays on this computer and is shared between app sessions. '
+    'Photos are not saved. Clear history to remove saved logs.</p></div>'
+    '</footer>',
     unsafe_allow_html=True,
 )
