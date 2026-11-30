@@ -14,7 +14,7 @@ from copra.ui_state import change_source, clear_photo, initialize_state, sync_ph
 
 
 ROOT = Path(__file__).resolve().parent
-ARTIFACTS = ROOT / "artifacts"
+ARTIFACTS = ROOT / "artifacts-run2"
 HISTORY_DB = ROOT / "data" / "assessment_history.sqlite3"
 HISTORY_PAGE_SIZE_OPTIONS = (10, 20, 50)
 DEFAULT_HISTORY_PAGE_SIZE = 10

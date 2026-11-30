@@ -1,0 +1,61 @@
+{
+  "accuracy": 0.9962264150943396,
+  "macro_f1": 0.9962330407023144,
+  "classification_report": {
+    "very dry": {
+      "precision": 1.0,
+      "recall": 0.9886363636363636,
+      "f1-score": 0.9942857142857143,
+      "support": 88.0
+    },
+    "semi-dry": {
+      "precision": 0.9888888888888889,
+      "recall": 1.0,
+      "f1-score": 0.994413407821229,
+      "support": 89.0
+    },
+    "wet": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 88.0
+    },
+    "accuracy": 0.9962264150943396,
+    "macro avg": {
+      "precision": 0.9962962962962963,
+      "recall": 0.9962121212121212,
+      "f1-score": 0.9962330407023144,
+      "support": 265.0
+    },
+    "weighted avg": {
+      "precision": 0.9962683438155137,
+      "recall": 0.9962264150943396,
+      "f1-score": 0.9962261741631405,
+      "support": 265.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      87,
+      1,
+      0
+    ],
+    [
+      0,
+      89,
+      0
+    ],
+    [
+      0,
+      0,
+      88
+    ]
+  ],
+  "classes": [
+    "very dry",
+    "semi-dry",
+    "wet"
+  ],
+  "grouping": "unresolved",
+  "similar_pairs_needing_review": 38
+}

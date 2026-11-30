@@ -1,0 +1,20 @@
+{
+  "classes": [
+    "very dry",
+    "semi-dry",
+    "wet"
+  ],
+  "image_size": [
+    224,
+    224
+  ],
+  "preprocessing": "embedded_rescaling_minus1_plus1",
+  "seed": 42,
+  "manifest_sha256": "8c79c907d3df87f342c537ec66fb2060f214f79ce7e5ba743e5afb2be35cd01d",
+  "grouping": "unresolved",
+  "label_method": "visual assessment",
+  "tensorflow": "2.18.0",
+  "head_epochs": 15,
+  "fine_epochs": 30,
+  "validation_loss": 0.0072167241014540195
+}

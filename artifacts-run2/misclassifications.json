@@ -1,0 +1,12 @@
+[
+  {
+    "path": "very_dry/s3_train_trashed-1765190085-IMG_20251108_154914885_HDR_jpg.rf.Cpe8Pivl8E3RoBn0Qgrv.jpg",
+    "actual": "very dry",
+    "predicted": "semi-dry",
+    "scores": [
+      0.24449659883975983,
+      0.755497932434082,
+      5.484972007252509e-06
+    ]
+  }
+]
