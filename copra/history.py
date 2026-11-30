@@ -19,7 +19,7 @@ def load_history(path: Path) -> list[dict]:
     connection = _connect(path)
     try:
         return [json.loads(row[0]) for row in connection.execute(
-            "SELECT entry FROM assessments ORDER BY id DESC LIMIT 50"
+            "SELECT entry FROM assessments ORDER BY id DESC"
         )]
     finally:
         connection.close()
@@ -30,10 +30,6 @@ def append_history(path: Path, entry: dict) -> None:
     try:
         with connection:
             connection.execute("INSERT INTO assessments (entry) VALUES (?)", (json.dumps(entry),))
-            connection.execute(
-                "DELETE FROM assessments WHERE id NOT IN "
-                "(SELECT id FROM assessments ORDER BY id DESC LIMIT 50)"
-            )
     finally:
         connection.close()
 

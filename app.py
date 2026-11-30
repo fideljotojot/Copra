@@ -331,7 +331,6 @@ def render_assessment():
                                 "error": history_error["message"] if history_error else None,
                             }
                             st.session_state["copra_history"].insert(0, history_entry)
-                            del st.session_state["copra_history"][50:]
                             st.session_state["assessment_history_page"] = 0
                             try:
                                 append_history(HISTORY_DB, history_entry)
@@ -374,8 +373,8 @@ def render_logs():
             with st.container(key="history-toolbar"):
                 heading, action = st.columns([3, 1], gap="small")
                 with heading:
-                    st.markdown('<h2 class="history-heading">Recent assessments</h2>'
-                                '<p class="history-note">Latest 50 attempts · Saved on this computer · Manila time</p>',
+                    st.markdown('<h2 class="history-heading">Saved assessments</h2>'
+                                '<p class="history-note">All saved attempts · Saved on this computer · Manila time</p>',
                                 unsafe_allow_html=True)
                 with action:
                     st.button("Clear history", icon=":material/delete_history:", on_click=clear_history,
@@ -538,12 +537,12 @@ def render_analytics():
             st.markdown('<p class="page-eyebrow">INSIGHTS</p>', unsafe_allow_html=True)
             st.title("Assessment analytics")
             st.markdown(
-                '<p class="intro">Explore patterns across your latest saved assessments.</p>',
+                '<p class="intro">Explore patterns across all your saved assessments.</p>',
                 unsafe_allow_html=True,
             )
         st.markdown(
             '<div class="analytics-summary" aria-label="Assessment overview">'
-            f'<div><span>Attempts tracked</span><strong>{len(history)}</strong><small>Latest 50 saved</small></div>'
+            f'<div><span>Attempts tracked</span><strong>{len(history)}</strong><small>All saved attempts</small></div>'
             f'<div><span>Successful</span><strong>{len(successful_entries)}</strong><small>Classified samples</small></div>'
             f'<div><span>Unsuccessful</span><strong>{unsuccessful_count}</strong><small>Could not be classified</small></div>'
             f'<div><span>Success rate</span><strong>{success_rate:.0%}</strong><small>Of tracked attempts</small></div>'

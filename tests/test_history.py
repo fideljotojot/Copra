@@ -14,9 +14,9 @@ class HistoryTests(unittest.TestCase):
                 append_history(path, {"sample": f"sample {number}", "scores": {"wet": 0.7}})
             # Every call opens a fresh connection, as after a reload or restart.
             saved = load_history(path)
-            self.assertEqual(len(saved), 50)
+            self.assertEqual(len(saved), 52)
             self.assertEqual(saved[0]["sample"], "sample 51")
-            self.assertEqual(saved[-1]["sample"], "sample 2")
+            self.assertEqual(saved[-1]["sample"], "sample 0")
             self.assertEqual(saved[0]["scores"], {"wet": 0.7})
             delete_history(path)
             self.assertEqual(load_history(path), [])
